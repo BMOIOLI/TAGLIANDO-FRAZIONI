@@ -1,0 +1,372 @@
+import React, { useState, useEffect } from 'react';
+import { Settings, Wrench, AlertTriangle, CheckCircle2, XCircle, Trophy, Users, Car, ArrowRight, RotateCcw, Plus, Minus } from 'lucide-react';
+
+const CAR_PARTS = [
+  { id: 'chassis', name: 'Telaio', color: 'bg-gray-400' },
+  { id: 'engine', name: 'Motore', color: 'bg-red-500' },
+  { id: 'wheels', name: 'Ruote', color: 'bg-black' },
+  { id: 'body', name: 'Carrozzeria', color: 'bg-blue-500' },
+  { id: 'interior', name: 'Interni', color: 'bg-orange-800' },
+  { id: 'electronics', name: 'Centralina', color: 'bg-yellow-400' }
+];
+
+const TEAM_PRESETS = [
+  { name: 'Team Rosso', color: '#ef4444', border: 'border-red-400', bg: 'bg-red-50' },
+  { name: 'Team Blu', color: '#3b82f6', border: 'border-blue-400', bg: 'bg-blue-50' },
+  { name: 'Team Verde', color: '#22c55e', border: 'border-green-400', bg: 'bg-green-50' },
+  { name: 'Team Giallo', color: '#eab308', border: 'border-yellow-400', bg: 'bg-yellow-50' },
+  { name: 'Team Viola', color: '#a855f7', border: 'border-purple-400', bg: 'bg-purple-50' },
+  { name: 'Team Arancio', color: '#f97316', border: 'border-orange-400', bg: 'bg-orange-50' },
+];
+
+const PROBLEMS = [
+  {
+    question: "Il serbatoio dell'olio contiene 4 litri. Il meccanico ne ha riempito i 3/4. Quanti litri mancano per arrivare al pieno?",
+    options: ["1 litro", "3 litri", "0.5 litri", "2 litri"],
+    correct: 0,
+    topic: "Livello Olio"
+  },
+  {
+    question: "Le pastiglie dei freni hanno uno spessore di 12mm. Sono usurate per i 2/3. Quanti millimetri di pastiglia sono rimasti?",
+    options: ["8mm", "4mm", "6mm", "2mm"],
+    correct: 1,
+    topic: "Sistema Frenante"
+  },
+  {
+    question: "Il liquido del radiatore è sceso: ora è a 2/5 della capacità totale di 5 litri. Quanti litri sono presenti ora?",
+    options: ["2 litri", "3 litri", "1 litro", "2.5 litri"],
+    correct: 0,
+    topic: "Raffreddamento"
+  },
+  {
+    question: "Hai percorso i 5/8 di un viaggio di 80km prima che si accendesse la spia della revisione. Quanti km hai percorso?",
+    options: ["40km", "50km", "60km", "30km"],
+    correct: 1,
+    topic: "Chilometraggio"
+  },
+  {
+    question: "Il costo del tagliando è di 240€. Se i pezzi di ricambio costano i 5/6 del totale, quanto costa la manodopera?",
+    options: ["200€", "30€", "40€", "60€"],
+    correct: 2,
+    topic: "Fattura"
+  },
+  {
+    question: "La batteria è carica per i 3/10 della sua capacità totale di 60Ah. Quanti Ah mancano per la carica completa?",
+    options: ["18 Ah", "42 Ah", "20 Ah", "30 Ah"],
+    correct: 1,
+    topic: "Elettronica"
+  },
+  {
+    question: "Una gomma nuova ha 8mm di battistrada. Se è consumata per 1/4, quanti mm restano?",
+    options: ["2mm", "6mm", "4mm", "7mm"],
+    correct: 1,
+    topic: "Pneumatici"
+  },
+  {
+    question: "Il filtro dell'aria costa 30€. Se ricevi uno sconto di 1/5, quanto pagherai il filtro?",
+    options: ["24€", "25€", "6€", "20€"],
+    correct: 0,
+    topic: "Ricambi"
+  },
+  {
+    question: "Un bullone deve essere stretto a 100Nm. Sei arrivato ai 4/5 della forza necessaria. Quanti Nm mancano?",
+    options: ["80 Nm", "25 Nm", "20 Nm", "10 Nm"],
+    correct: 2,
+    topic: "Serraggio"
+  }
+];
+
+const EVENTS = [
+  { text: "Attrezzo smarrito! Perdi un turno per cercarlo.", type: 'bad' },
+  { text: "Sconto fedeltà dal fornitore! Guadagni un pezzo extra gratis!", type: 'good' },
+  { text: "Caffè offerto dal capo officina! La squadra è più veloce.", type: 'neutral' },
+  { text: "Pneumatico forato durante il test! Perdi un pezzo.", type: 'bad' },
+  { text: "L'apprendista ha fatto un ottimo lavoro! Guadagna un pezzo.", type: 'good' }
+];
+
+const App = () => {
+  const [gameState, setGameState] = useState('setup'); 
+  const [numTeams, setNumTeams] = useState(2);
+  const [teams, setTeams] = useState([]);
+  const [turn, setTurn] = useState(0);
+  const [currentEvent, setCurrentEvent] = useState(null);
+  const [feedback, setFeedback] = useState(null);
+
+  const initializeTeams = () => {
+    const newTeams = Array.from({ length: numTeams }, (_, i) => ({
+      ...TEAM_PRESETS[i],
+      id: i,
+      parts: [],
+      currentStep: 0
+    }));
+    setTeams(newTeams);
+    setGameState('playing');
+  };
+
+  const handleAnswer = (optionIndex) => {
+    const currentTeam = teams[turn];
+    const problem = PROBLEMS[currentTeam.currentStep % PROBLEMS.length];
+    const isCorrect = optionIndex === problem.correct;
+
+    let updatedTeams = [...teams];
+    let showEvent = Math.random() > 0.75; 
+
+    if (isCorrect) {
+      if (updatedTeams[turn].parts.length < CAR_PARTS.length) {
+        const nextPart = CAR_PARTS[updatedTeams[turn].parts.length];
+        updatedTeams[turn].parts.push(nextPart);
+      }
+      updatedTeams[turn].currentStep += 1;
+      setFeedback({ type: 'success', message: "Ottimo lavoro! Pezzo montato con successo." });
+    } else {
+      if (updatedTeams[turn].parts.length > 0) {
+        updatedTeams[turn].parts.pop();
+        setFeedback({ type: 'error', message: "Errore nel montaggio! Abbiamo dovuto smontare un pezzo." });
+      } else {
+        setFeedback({ type: 'error', message: "Risposta errata! Fortunatamente non avevi ancora pezzi montati." });
+      }
+    }
+
+    setTeams(updatedTeams);
+
+    if (updatedTeams[turn].parts.length === CAR_PARTS.length) {
+      setGameState('winner');
+      return;
+    }
+
+    setTimeout(() => {
+      setFeedback(null);
+      if (showEvent) {
+        triggerRandomEvent();
+      } else {
+        nextTurn();
+      }
+    }, 2000);
+  };
+
+  const triggerRandomEvent = () => {
+    const event = EVENTS[Math.floor(Math.random() * EVENTS.length)];
+    setCurrentEvent(event);
+    setGameState('event');
+
+    let updatedTeams = [...teams];
+    if (event.type === 'good') {
+        if (updatedTeams[turn].parts.length < CAR_PARTS.length) {
+            updatedTeams[turn].parts.push(CAR_PARTS[updatedTeams[turn].parts.length]);
+        }
+    } else if (event.type === 'bad') {
+        if (updatedTeams[turn].parts.length > 0) {
+            updatedTeams[turn].parts.pop();
+        }
+    }
+    setTeams(updatedTeams);
+  };
+
+  const nextTurn = () => {
+    setTurn((turn + 1) % teams.length);
+    setGameState('playing');
+  };
+
+  const resetGame = () => {
+    setTeams([]);
+    setTurn(0);
+    setGameState('setup');
+  };
+
+  const CarVisualizer = ({ teamParts, teamColor }) => {
+    return (
+      <div className="relative w-full h-24 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-center overflow-hidden">
+        <div className="flex gap-1">
+          {CAR_PARTS.map((part) => {
+            const isOwned = teamParts.some(p => p.id === part.id);
+            return (
+              <div 
+                key={part.id} 
+                className={`w-4 h-8 rounded-sm transition-all duration-500 ${isOwned ? part.color : 'bg-gray-200 opacity-20'}`}
+              />
+            );
+          })}
+        </div>
+        <div className="absolute bottom-1 right-2 scale-75">
+            <Car size={20} color={teamColor} className={teamParts.length === CAR_PARTS.length ? "animate-bounce" : ""} />
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-100 p-4 md:p-6 font-sans text-slate-800">
+      <div className="max-w-5xl mx-auto">
+        
+        {/* Header */}
+        <header className="flex flex-col md:flex-row items-center justify-between mb-6 bg-white p-6 rounded-2xl shadow-sm border border-slate-200 gap-4">
+          <div>
+            <h1 className="text-xl font-black text-slate-900 flex items-center gap-2">
+              <Wrench className="text-blue-600" /> OPERAZIONE TAGLIANDO
+            </h1>
+            <p className="text-slate-500 text-xs italic">Sfida di frazioni multiteam</p>
+          </div>
+          
+          {gameState !== 'setup' && (
+            <div className="flex flex-wrap justify-center gap-2">
+                {teams.map((t, idx) => (
+                <div key={t.id} className={`px-3 py-1 rounded-full border-2 text-xs font-bold flex items-center gap-2 transition-all ${turn === idx ? `${t.border} ${t.bg}` : 'border-transparent bg-slate-100 opacity-60'}`}>
+                    <div className="w-2 h-2 rounded-full" style={{backgroundColor: t.color}}></div>
+                    {t.name} {turn === idx && "🔧"}
+                </div>
+                ))}
+            </div>
+          )}
+        </header>
+
+        {gameState === 'setup' && (
+          <div className="bg-white p-8 rounded-3xl shadow-xl text-center max-w-md mx-auto border border-slate-200">
+            <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6">
+              <Users className="text-blue-600" size={32} />
+            </div>
+            <h2 className="text-2xl font-bold mb-2">Configura la Squadra</h2>
+            <p className="text-slate-600 mb-8 text-sm">Quante squadre partecipano al tagliando?</p>
+            
+            <div className="flex items-center justify-center gap-6 mb-10">
+                <button 
+                    onClick={() => setNumTeams(Math.max(2, numTeams - 1))}
+                    className="p-3 bg-slate-100 rounded-xl hover:bg-slate-200 disabled:opacity-30"
+                    disabled={numTeams <= 2}
+                >
+                    <Minus size={24} />
+                </button>
+                <div className="text-5xl font-black text-blue-600 w-12">{numTeams}</div>
+                <button 
+                    onClick={() => setNumTeams(Math.min(6, numTeams + 1))}
+                    className="p-3 bg-slate-100 rounded-xl hover:bg-slate-200 disabled:opacity-30"
+                    disabled={numTeams >= 6}
+                >
+                    <Plus size={24} />
+                </button>
+            </div>
+
+            <button 
+              onClick={initializeTeams}
+              className="w-full py-4 bg-blue-600 text-white rounded-2xl font-bold text-lg hover:bg-blue-700 transition-all shadow-lg shadow-blue-200"
+            >
+              Inizia la Gara
+            </button>
+          </div>
+        )}
+
+        {gameState === 'playing' && (
+          <div className="grid lg:grid-cols-4 gap-6">
+            
+            {/* Pannello Stato Squadre */}
+            <div className="lg:col-span-1 space-y-3 order-2 lg:order-1">
+              {teams.map((t) => (
+                <div key={t.id} className={`bg-white p-3 rounded-2xl shadow-sm border-2 transition-all ${turn === t.id ? `${t.border} scale-105 shadow-md` : 'border-slate-100'}`}>
+                  <div className="flex justify-between items-center mb-2 px-1">
+                    <span className="font-bold text-xs" style={{color: t.color}}>{t.name}</span>
+                    <span className="text-[10px] bg-slate-100 px-2 py-0.5 rounded-full font-bold">{t.parts.length}/6</span>
+                  </div>
+                  <CarVisualizer teamParts={t.parts} teamColor={t.color} />
+                </div>
+              ))}
+            </div>
+
+            {/* Area Quiz */}
+            <div className="lg:col-span-3 order-1 lg:order-2">
+              {feedback ? (
+                <div className={`h-full min-h-[400px] flex flex-col items-center justify-center p-8 rounded-3xl border-4 ${feedback.type === 'success' ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
+                  {feedback.type === 'success' ? <CheckCircle2 size={64} className="text-green-500 mb-4" /> : <XCircle size={64} className="text-red-500 mb-4" />}
+                  <h3 className={`text-3xl font-bold mb-2 ${feedback.type === 'success' ? 'text-green-700' : 'text-red-700'}`}>{feedback.type === 'success' ? 'Ottimo!' : 'Peccato!'}</h3>
+                  <p className="text-center text-lg text-slate-600 font-medium">{feedback.message}</p>
+                </div>
+              ) : (
+                <div className="bg-white p-8 rounded-3xl shadow-lg border border-slate-100 relative overflow-hidden min-h-[400px]">
+                  <div className="absolute top-0 left-0 w-full h-2" style={{backgroundColor: teams[turn].color}}></div>
+                  
+                  <div className="mb-8 flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-blue-600 font-bold uppercase text-xs tracking-widest">
+                        <Settings className="animate-spin-slow" size={16} /> 
+                        Tappa {teams[turn].currentStep + 1}: {PROBLEMS[teams[turn].currentStep % PROBLEMS.length].topic}
+                    </div>
+                    <div className="text-xs font-bold px-3 py-1 rounded-full bg-slate-100">
+                        Turno di: <span style={{color: teams[turn].color}}>{teams[turn].name}</span>
+                    </div>
+                  </div>
+
+                  <h2 className="text-2xl font-bold mb-10 leading-relaxed text-slate-800">
+                    {PROBLEMS[teams[turn].currentStep % PROBLEMS.length].question}
+                  </h2>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {PROBLEMS[teams[turn].currentStep % PROBLEMS.length].options.map((opt, i) => (
+                      <button
+                        key={i}
+                        onClick={() => handleAnswer(i)}
+                        className="p-5 text-left rounded-2xl border-2 border-slate-100 hover:border-blue-400 hover:bg-blue-50 transition-all group flex items-center justify-between bg-slate-50/50"
+                      >
+                        <span className="font-bold text-slate-700">{opt}</span>
+                        <ArrowRight size={20} className="text-slate-300 group-hover:text-blue-500 group-hover:translate-x-1 transition-transform" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {gameState === 'event' && (
+          <div className="bg-white p-12 rounded-3xl shadow-2xl border-4 border-yellow-400 text-center max-w-2xl mx-auto">
+            <div className="inline-block p-4 bg-yellow-50 rounded-full mb-6">
+                <AlertTriangle className="text-yellow-500" size={60} />
+            </div>
+            <h2 className="text-3xl font-black mb-4 italic uppercase text-slate-900 tracking-tight">⚠️ IMPREVISTO IN OFFICINA!</h2>
+            <p className="text-2xl mb-10 font-medium text-slate-700 leading-snug">{currentEvent?.text}</p>
+            <button 
+              onClick={nextTurn}
+              className="px-10 py-4 bg-slate-900 text-white rounded-2xl font-bold text-xl hover:bg-slate-800 transition-all shadow-xl"
+            >
+              Ricevuto! Continua
+            </button>
+          </div>
+        )}
+
+        {gameState === 'winner' && (
+            <div className="bg-white p-12 rounded-3xl shadow-2xl text-center border-t-8 border-green-500 max-w-3xl mx-auto">
+                <Trophy size={80} className="text-yellow-400 mx-auto mb-6 animate-bounce" />
+                <h2 className="text-5xl font-black mb-2 text-slate-900 uppercase">Gara Conclusa!</h2>
+                <p className="text-3xl font-black mb-8" style={{color: teams[turn].color}}>
+                    🏆 {teams[turn].name} Vince! 🏆
+                </p>
+                <div className="bg-slate-50 p-6 rounded-2xl mb-10 border border-slate-200">
+                    <p className="text-slate-500 mb-4 font-bold uppercase text-xs tracking-widest">Auto completata:</p>
+                    <div className="flex flex-wrap justify-center gap-2">
+                        {CAR_PARTS.map(p => (
+                            <span key={p.id} className={`px-4 py-2 rounded-lg text-white font-bold text-xs ${p.color}`}>{p.name}</span>
+                        ))}
+                    </div>
+                </div>
+                <button 
+                    onClick={resetGame}
+                    className="flex items-center gap-3 mx-auto px-10 py-5 bg-blue-600 text-white rounded-full font-bold text-xl hover:bg-blue-700 shadow-xl shadow-blue-100"
+                >
+                    <RotateCcw size={24} /> Nuova Sfida
+                </button>
+            </div>
+        )}
+
+      </div>
+
+      <style jsx>{`
+        @keyframes spin-slow {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+        .animate-spin-slow {
+          animation: spin-slow 8s linear infinite;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default App;
